@@ -384,3 +384,91 @@ These are features that fit naturally into the current architecture and could be
 - **Kanban swimlanes by status** — a secondary grouping layer within each phase column (e.g., separate active vs. ghosted within "Applied")
 - **AI cover letter / outreach draft** — call a Claude API endpoint server-side, pass `{ companyName, role, notes, contacts }` as context; requires backend
 - **Browser extension** — one-click "Add to CareerOS" from a job listing page; would POST to the API endpoint and pre-fill `companyName`, `role`, and `jobUrl` by scraping the DOM
+
+---
+
+## 13. Backend (NestJS)
+
+A NestJS REST API has been added to the project in the `backend/` folder.
+
+### Stack
+
+| Layer | Package |
+|---|---|
+| Framework | NestJS 10 |
+| Database | MongoDB Atlas via `@nestjs/mongoose` + `mongoose` 8 |
+| Config | `@nestjs/config` (reads `.env`) |
+| Validation | `class-validator` + `class-transformer` |
+
+### Setup
+
+```bash
+cd backend
+cp .env.example .env
+# Fill in your MONGO_URI in .env
+npm run start:dev
+```
+
+The API runs at `http://localhost:3000`.
+
+### Environment Variables
+
+| Variable | Description |
+|---|---|
+| `MONGO_URI` | MongoDB Atlas connection string (required) |
+| `PORT` | Port to listen on (default: 3000) |
+| `FRONTEND_ORIGIN` | Production frontend URL for CORS (optional) |
+
+### API Endpoints
+
+```
+GET    /api/applications
+POST   /api/applications
+PATCH  /api/applications/:id
+DELETE /api/applications/:id
+
+PATCH  /api/applications/:id/phase        → updates phase + auto-sets status
+
+POST   /api/applications/:id/tasks
+PATCH  /api/applications/:id/tasks/:taskId
+DELETE /api/applications/:id/tasks/:taskId
+
+POST   /api/applications/:id/contacts
+PATCH  /api/applications/:id/contacts/:contactId
+DELETE /api/applications/:id/contacts/:contactId
+
+POST   /api/applications/:id/interviews
+PATCH  /api/applications/:id/interviews/:interviewId
+DELETE /api/applications/:id/interviews/:interviewId
+```
+
+### Data Design
+
+Tasks, contacts, and interviews are stored as **embedded sub-documents** inside each `Application` MongoDB document, matching the frontend Redux store shape exactly. Each sub-document has a MongoDB `_id` (ObjectId) that is serialized to a plain string `id` in API responses.
+
+### Phase Move Logic
+
+`PATCH /api/applications/:id/phase` accepts `{ "destinationPhase": "offer" }` and automatically derives `status`:
+- `"offer"` → status `"offered"`
+- `"rejected"` → status `"rejected"`
+- anything else → status `"active"`
+
+This mirrors the `moveApplication` Redux reducer in `src/store/jobsSlice.ts`.
+
+### File Structure
+
+```
+backend/
+├── src/
+│   ├── main.ts                          # Bootstrap, CORS, global ValidationPipe
+│   ├── app.module.ts                    # ConfigModule + MongooseModule + ApplicationsModule
+│   └── applications/
+│       ├── applications.module.ts
+│       ├── applications.controller.ts   # All HTTP route handlers
+│       ├── applications.service.ts      # All business logic
+│       ├── schemas/
+│       │   └── application.schema.ts    # Mongoose schema with embedded sub-documents
+│       └── dto/                         # 9 DTO files (create/update per resource)
+├── .env.example
+└── .gitignore
+```

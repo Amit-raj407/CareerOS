@@ -1,24 +1,23 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { Search, Plus, Sun, Moon, RefreshCw, Trash2 } from "lucide-react";
+import { Search, Plus, Sun, Moon } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
-import { setSearchQuery, setFilters, toggleTheme, resetToMockData, clearAllData } from "@/store/jobsSlice";
+import { setSearchQuery, setFilters, toggleTheme } from "@/store/jobsSlice";
+import { useGetApplicationsQuery } from "@/store/api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import JobForm from "@/features/form/JobForm";
 
 export default function Header() {
   const location = useLocation();
   const dispatch = useAppDispatch();
-  
-  // Select state
+
   const searchQuery = useAppSelector((state) => state.jobs.searchQuery);
   const filters = useAppSelector((state) => state.jobs.filters);
   const theme = useAppSelector((state) => state.jobs.theme);
-  const applications = useAppSelector((state) => state.jobs.applications);
+  const { data: applications = [] } = useGetApplicationsQuery();
 
   const [isAddOpen, setIsAddOpen] = useState(false);
 
-  // Sync theme to root class list
   useEffect(() => {
     if (theme === "dark") {
       document.documentElement.classList.add("dark");
@@ -27,7 +26,6 @@ export default function Header() {
     }
   }, [theme]);
 
-  // Determine page title based on path
   const getPageTitle = () => {
     const path = location.pathname;
     if (path.includes("/dashboard")) return "Analytics Dashboard";
@@ -36,12 +34,12 @@ export default function Header() {
     return "Job Application Board";
   };
 
-  // Derive stats
   const totalApps = applications.length;
-  const activeApps = applications.filter(a => a.status === "active").length;
-  const offers = applications.filter(a => a.status === "offered").length;
-  const interviewsCount = applications.reduce((sum, app) => 
-    sum + app.interviews.filter(i => !i.completed).length, 0
+  const activeApps = applications.filter((a) => a.status === "active").length;
+  const offers = applications.filter((a) => a.status === "offered").length;
+  const interviewsCount = applications.reduce(
+    (sum, app) => sum + app.interviews.filter((i) => !i.completed).length,
+    0
   );
 
   return (
@@ -57,7 +55,6 @@ export default function Header() {
           </p>
         </div>
 
-        {/* Stats Grid */}
         <div className="hidden lg:flex items-center gap-4 border-l border-slate-200 dark:border-slate-800 pl-6 text-xs">
           <div className="flex flex-col">
             <span className="text-slate-400 dark:text-slate-500 font-semibold uppercase tracking-wider text-[9px]">Total</span>
@@ -78,9 +75,8 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Actions (Search, Filters, Theme, Add) */}
+      {/* Actions */}
       <div className="flex items-center gap-3">
-        {/* Search */}
         <div className="relative w-44 md:w-56">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <input
@@ -92,9 +88,7 @@ export default function Header() {
           />
         </div>
 
-        {/* Filters */}
         <div className="flex items-center gap-2 border-r border-slate-200 dark:border-slate-800 pr-3">
-          {/* Location Type Filter */}
           <select
             value={filters.locationType}
             onChange={(e) => dispatch(setFilters({ locationType: e.target.value }))}
@@ -106,7 +100,6 @@ export default function Header() {
             <option value="onsite">Onsite</option>
           </select>
 
-          {/* Status Filter */}
           <select
             value={filters.status}
             onChange={(e) => dispatch(setFilters({ status: e.target.value }))}
@@ -121,7 +114,6 @@ export default function Header() {
           </select>
         </div>
 
-        {/* Theme Toggle */}
         <button
           onClick={() => dispatch(toggleTheme())}
           className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition-colors"
@@ -130,33 +122,6 @@ export default function Header() {
           {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
         </button>
 
-        {/* Reset Demo Data / Clear */}
-        <div className="flex gap-1 border-r border-slate-200 dark:border-slate-800 pr-3">
-          <button
-            onClick={() => {
-              if (confirm("Reset tracking data back to pre-populated mock jobs?")) {
-                dispatch(resetToMockData());
-              }
-            }}
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-indigo-600 transition-colors"
-            title="Reload Demo Mock Data"
-          >
-            <RefreshCw size={15} />
-          </button>
-          <button
-            onClick={() => {
-              if (confirm("Are you sure you want to clear ALL applications? This action cannot be undone.")) {
-                dispatch(clearAllData());
-              }
-            }}
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-rose-600 transition-colors"
-            title="Clear All Applications"
-          >
-            <Trash2 size={15} />
-          </button>
-        </div>
-
-        {/* Add Button */}
         <button
           onClick={() => setIsAddOpen(true)}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-medium text-xs shadow-md shadow-indigo-600/10 active:scale-95 transition-all duration-150"
@@ -166,7 +131,6 @@ export default function Header() {
         </button>
       </div>
 
-      {/* Add application Dialog */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
         <DialogContent className="sm:max-w-[480px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 p-0 overflow-hidden">
           <DialogHeader className="p-6 pb-2">

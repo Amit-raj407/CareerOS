@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/hooks/store";
-import { setActiveApplicationId, deleteApplication } from "@/store/jobsSlice";
+import { setActiveApplicationId } from "@/store/jobsSlice";
+import { useGetApplicationsQuery, useDeleteApplicationMutation } from "@/store/api";
 import { ArrowUpDown, ExternalLink, MapPin, Eye, Trash2 } from "lucide-react";
 
 type SortField = "companyName" | "role" | "appliedDate" | "salaryRange" | "phase" | "status";
@@ -8,8 +9,9 @@ type SortOrder = "asc" | "desc";
 
 export default function JobsTable() {
   const dispatch = useAppDispatch();
-  
-  const applications = useAppSelector((state) => state.jobs.applications);
+
+  const { data: applications = [], isLoading, isError, refetch } = useGetApplicationsQuery();
+  const [deleteApplication] = useDeleteApplicationMutation();
   const searchQuery = useAppSelector((state) => state.jobs.searchQuery).toLowerCase();
   const filters = useAppSelector((state) => state.jobs.filters);
 
@@ -101,6 +103,16 @@ export default function JobsTable() {
 
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden text-left">
+      {isLoading && (
+        <div className="flex items-center justify-center h-40 text-slate-400 text-sm">Loading applications...</div>
+      )}
+      {isError && (
+        <div className="flex flex-col items-center justify-center h-40 gap-3">
+          <p className="text-sm text-rose-500">Failed to load. Is the backend running?</p>
+          <button onClick={refetch} className="text-xs text-indigo-600 dark:text-indigo-400 underline">Retry</button>
+        </div>
+      )}
+      {!isLoading && !isError && (
       <div className="overflow-x-auto">
         <table className="w-full text-xs text-left border-collapse">
           <thead>
@@ -221,7 +233,7 @@ export default function JobsTable() {
                       <button
                         onClick={() => {
                           if (confirm(`Delete application for ${job.companyName}?`)) {
-                            dispatch(deleteApplication(job.id));
+                            deleteApplication(job.id);
                           }
                         }}
                         className="p-1.5 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 transition-colors"
@@ -237,6 +249,7 @@ export default function JobsTable() {
           </tbody>
         </table>
       </div>
+      )}
     </div>
   );
 }

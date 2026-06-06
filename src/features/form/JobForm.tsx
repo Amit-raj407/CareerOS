@@ -1,12 +1,11 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { useAppDispatch, useAppSelector } from "@/hooks/store";
-import { addApplication, updateApplication } from "@/store/jobsSlice";
+import { useAppSelector } from "@/hooks/store";
+import { useCreateApplicationMutation, useUpdateApplicationMutation } from "@/store/api";
 import type { JobApplication } from "@/types";
 import { Input } from "@/components/ui/input";
 
-// Schema validation
 const jobFormSchema = z.object({
   companyName: z.string().min(1, "Company name is required"),
   role: z.string().min(1, "Role is required"),
@@ -29,10 +28,11 @@ interface JobFormProps {
 }
 
 export default function JobForm({ job, onClose }: JobFormProps) {
-  const dispatch = useAppDispatch();
   const phases = useAppSelector((state) => state.jobs.phases);
 
-  // Initialize values
+  const [createApplication] = useCreateApplicationMutation();
+  const [updateApplication] = useUpdateApplicationMutation();
+
   const defaultValues: Partial<JobFormValues> = job
     ? {
         companyName: job.companyName,
@@ -70,101 +70,53 @@ export default function JobForm({ job, onClose }: JobFormProps) {
     defaultValues,
   });
 
-  const onSubmit = (data: JobFormValues) => {
+  const onSubmit = async (data: JobFormValues) => {
     const tags = data.tagsString
-      ? data.tagsString
-          .split(",")
-          .map((t) => t.trim())
-          .filter(Boolean)
+      ? data.tagsString.split(",").map((t) => t.trim()).filter(Boolean)
       : [];
-
     const { tagsString, ...rest } = data;
 
-    if (job) {
-      dispatch(
-        updateApplication({
-          ...job,
-          ...rest,
-          tags,
-        })
-      );
-    } else {
-      dispatch(
-        addApplication({
-          ...rest,
-          tags,
-        })
-      );
+    try {
+      if (job) {
+        await updateApplication({ id: job.id, body: { ...rest, tags } }).unwrap();
+      } else {
+        await createApplication({ ...rest, tags }).unwrap();
+      }
+      onClose();
+    } catch (err) {
+      console.error("Failed to save application:", err);
     }
-    onClose();
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 text-left">
-      {/* Company Name & Role */}
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Company Name *
-          </label>
-          <Input
-            placeholder="Google, Stripe..."
-            {...register("companyName")}
-            aria-invalid={!!errors.companyName}
-          />
-          {errors.companyName && (
-            <span className="text-[10px] text-rose-500 font-semibold mt-0.5">
-              {errors.companyName.message}
-            </span>
-          )}
+          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Company Name *</label>
+          <Input placeholder="Google, Stripe..." {...register("companyName")} aria-invalid={!!errors.companyName} />
+          {errors.companyName && <span className="text-[10px] text-rose-500 font-semibold mt-0.5">{errors.companyName.message}</span>}
         </div>
-
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Role / Title *
-          </label>
-          <Input
-            placeholder="Frontend Developer..."
-            {...register("role")}
-            aria-invalid={!!errors.role}
-          />
-          {errors.role && (
-            <span className="text-[10px] text-rose-500 font-semibold mt-0.5">
-              {errors.role.message}
-            </span>
-          )}
+          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Role / Title *</label>
+          <Input placeholder="Frontend Developer..." {...register("role")} aria-invalid={!!errors.role} />
+          {errors.role && <span className="text-[10px] text-rose-500 font-semibold mt-0.5">{errors.role.message}</span>}
         </div>
       </div>
 
-      {/* Salary & Location */}
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Salary Range (Optional)
-          </label>
-          <Input
-            placeholder="e.g. $120k - $150k"
-            {...register("salaryRange")}
-          />
+          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Salary Range (Optional)</label>
+          <Input placeholder="e.g. $120k - $150k" {...register("salaryRange")} />
         </div>
-
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Location (Optional)
-          </label>
-          <Input
-            placeholder="e.g. San Francisco, Remote"
-            {...register("location")}
-          />
+          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Location (Optional)</label>
+          <Input placeholder="e.g. San Francisco, Remote" {...register("location")} />
         </div>
       </div>
 
-      {/* Location Type & Applied Date */}
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Workplace Type
-          </label>
+          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Workplace Type</label>
           <select
             {...register("locationType")}
             className="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-transparent px-2.5 py-1 text-xs outline-none focus:ring-1 focus:ring-indigo-500 dark:bg-slate-950/30 text-slate-800 dark:text-slate-100"
@@ -174,46 +126,27 @@ export default function JobForm({ job, onClose }: JobFormProps) {
             <option value="onsite">Onsite</option>
           </select>
         </div>
-
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Applied Date *
-          </label>
-          <Input
-            type="date"
-            {...register("appliedDate")}
-            aria-invalid={!!errors.appliedDate}
-          />
-          {errors.appliedDate && (
-            <span className="text-[10px] text-rose-500 font-semibold mt-0.5">
-              {errors.appliedDate.message}
-            </span>
-          )}
+          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Applied Date *</label>
+          <Input type="date" {...register("appliedDate")} aria-invalid={!!errors.appliedDate} />
+          {errors.appliedDate && <span className="text-[10px] text-rose-500 font-semibold mt-0.5">{errors.appliedDate.message}</span>}
         </div>
       </div>
 
-      {/* Pipeline Stage & Status */}
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Pipeline Stage
-          </label>
+          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Pipeline Stage</label>
           <select
             {...register("phase")}
             className="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-transparent px-2.5 py-1 text-xs outline-none focus:ring-1 focus:ring-indigo-500 dark:bg-slate-950/30 text-slate-800 dark:text-slate-100"
           >
             {phases.map((phase) => (
-              <option key={phase.id} value={phase.id}>
-                {phase.title}
-              </option>
+              <option key={phase.id} value={phase.id}>{phase.title}</option>
             ))}
           </select>
         </div>
-
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Application Status
-          </label>
+          <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Application Status</label>
           <select
             {...register("status")}
             className="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-transparent px-2.5 py-1 text-xs outline-none focus:ring-1 focus:ring-indigo-500 dark:bg-slate-950/30 text-slate-800 dark:text-slate-100"
@@ -227,34 +160,17 @@ export default function JobForm({ job, onClose }: JobFormProps) {
         </div>
       </div>
 
-      {/* URL & Tags */}
       <div className="flex flex-col gap-1.5">
-        <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-          Job URL (Optional)
-        </label>
-        <Input
-          placeholder="https://company.com/job-post"
-          {...register("jobUrl")}
-          aria-invalid={!!errors.jobUrl}
-        />
-        {errors.jobUrl && (
-          <span className="text-[10px] text-rose-500 font-semibold mt-0.5">
-            {errors.jobUrl.message}
-          </span>
-        )}
+        <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Job URL (Optional)</label>
+        <Input placeholder="https://company.com/job-post" {...register("jobUrl")} aria-invalid={!!errors.jobUrl} />
+        {errors.jobUrl && <span className="text-[10px] text-rose-500 font-semibold mt-0.5">{errors.jobUrl.message}</span>}
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-          Tags (Comma-separated, optional)
-        </label>
-        <Input
-          placeholder="React, Remote, Referral..."
-          {...register("tagsString")}
-        />
+        <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Tags (Comma-separated, optional)</label>
+        <Input placeholder="React, Remote, Referral..." {...register("tagsString")} />
       </div>
 
-      {/* Action Buttons */}
       <div className="flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800/80 pt-4 mt-6">
         <button
           type="button"
@@ -266,7 +182,7 @@ export default function JobForm({ job, onClose }: JobFormProps) {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="px-4 py-1.5 text-xs font-semibold bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white rounded-lg shadow-md shadow-indigo-600/10 active:scale-95 transition-all"
+          className="px-4 py-1.5 text-xs font-semibold bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white rounded-lg shadow-md shadow-indigo-600/10 active:scale-95 transition-all disabled:opacity-60"
         >
           {job ? "Save Changes" : "Create Application"}
         </button>

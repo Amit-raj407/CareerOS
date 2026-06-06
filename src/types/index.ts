@@ -52,14 +52,13 @@ export interface Phase {
 }
 
 export interface JobsState {
-  applications: JobApplication[];
   phases: Phase[];
   activeApplicationId: string | null;
   searchQuery: string;
   filters: {
-    locationType: string; // "all", "remote", "hybrid", "onsite"
-    tag: string;          // "all" or specific tag
-    status: string;       // "all", "active", "offered", "rejected", etc.
+    locationType: string;
+    tag: string;
+    status: string;
   };
   theme: "light" | "dark";
 }

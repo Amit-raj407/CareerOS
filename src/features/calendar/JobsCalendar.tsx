@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { useAppDispatch, useAppSelector } from "@/hooks/store";
+import { useAppDispatch } from "@/hooks/store";
 import { setActiveApplicationId } from "@/store/jobsSlice";
+import { useGetApplicationsQuery } from "@/store/api";
 import { ChevronLeft, ChevronRight, Video, Phone, Users, Clock, AlertCircle } from "lucide-react";
 
 export default function JobsCalendar() {
   const dispatch = useAppDispatch();
-  const applications = useAppSelector((state) => state.jobs.applications);
+  const { data: applications = [] } = useGetApplicationsQuery();
 
   // Calendar navigation state
   const [currentDate, setCurrentDate] = useState(new Date());

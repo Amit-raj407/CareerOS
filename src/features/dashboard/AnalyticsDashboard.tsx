@@ -1,9 +1,9 @@
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, PieChart, Pie, AreaChart, Area, CartesianGrid } from "recharts";
-import { useAppSelector } from "@/hooks/store";
+import { useGetApplicationsQuery } from "@/store/api";
 import { Briefcase, CheckCircle, TrendingUp, HelpCircle } from "lucide-react";
 
 export default function AnalyticsDashboard() {
-  const applications = useAppSelector((state) => state.jobs.applications);
+  const { data: applications = [], isLoading } = useGetApplicationsQuery();
 
   // Derive metrics
   const total = applications.length;
@@ -56,6 +56,10 @@ export default function AnalyticsDashboard() {
       applications: timelineMap[date],
     }))
     .slice(-10); // Show last 10 active days
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center h-64 text-slate-400 text-sm">Loading analytics...</div>;
+  }
 
   return (
     <div className="space-y-6 text-left">
